@@ -1,9 +1,13 @@
 import { createPortal } from 'react-dom';
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useMemo } from 'react';
 
+import { useFirstConnectedAccount } from '@/activities/emails/hooks/useFirstConnectedAccount';
+import { useOpenComposeEmailDialog } from '@/activities/emails/hooks/useOpenComposeEmailDialog';
+import { COMMAND_MENU_DROPDOWN_CLICK_OUTSIDE_ID } from '@/command-menu-item/constants/CommandMenuDropdownClickOutsideId';
 import { CommandMenuContext } from '@/command-menu-item/contexts/CommandMenuContext';
 import { CommandMenuContextProvider } from '@/command-menu-item/contexts/CommandMenuContextProvider';
 import { useCommandMenuItemDisplay } from '@/command-menu-item/display/hooks/useCommandMenuItemDisplay';
+import { resolveCommandMenuItemSection } from '@/command-menu-item/utils/resolveCommandMenuItemSection';
 import { CommandMenuItemContainerType } from '@/command-menu-item/types/CommandMenuItemContainerType';
 import { type CommandMenuItemDefinition } from '@/command-menu-item/types/CommandMenuItemDefinition';
 import { useFindManyRecordsSelectedInContextStore } from '@/context-store/hooks/useFindManyRecordsSelectedInContextStore';
@@ -11,23 +15,27 @@ import { contextStoreNumberOfSelectedRecordsComponentState } from '@/context-sto
 import { useNumberFormat } from '@/localization/hooks/useNumberFormat';
 import { useRecordIndexContextOrThrow } from '@/object-record/record-index/contexts/RecordIndexContext';
 import { useResetRecordIndexSelection } from '@/object-record/record-index/hooks/useResetRecordIndexSelection';
+import { postUpgradedEnrich } from '@/object-record/upgraded-enrich/postUpgradedEnrich';
 import { useWorkspaceSurface } from '@/ui/layout/hooks/useWorkspaceSurface';
 import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { styled } from '@linaria/react';
 import { t } from '@lingui/core/macro';
-import { CoreObjectNameSingular } from 'twenty-shared/types';
+import { CoreObjectNameSingular, SettingsPath } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
+import { useToast } from 'twenty-ui/components';
 import {
-  IconCancel,
-  IconDotsVertical,
-  IconList,
+  IconChevronDown,
   IconMail,
+  IconBroadcast,
   IconPlaylistAdd,
   IconSend,
-  type IconComponent,
+  IconWand,
+  IconX,
 } from 'twenty-ui/icon';
+import { Menu } from 'twenty-ui/primitives/surfaces';
 import { themeCssVariables } from 'twenty-ui/theme';
 import { EngineComponentKey } from '~/generated-metadata/graphql';
+import { useNavigateSettings } from '~/hooks/useNavigateSettings';
 
 const PEOPLE_ACTION_LIMIT = 200;
 
@@ -42,99 +50,98 @@ const StyledBar = styled.div`
   align-items: center;
   background: ${themeCssVariables.background.primary};
   border: 1px solid ${themeCssVariables.border.color.medium};
-  border-radius: ${themeCssVariables.border.radius.xl};
-  bottom: 20px;
+  border-radius: 12px;
+  bottom: 24px;
   box-shadow: ${themeCssVariables.boxShadow.strong};
+  corner-shape: round;
   display: flex;
-  gap: ${themeCssVariables.spacing[1]};
+  gap: 6px;
   left: 50%;
   max-width: calc(100vw - 32px);
+  overflow-x: auto;
   padding: 6px;
   position: fixed;
   transform: translateX(-50%);
   z-index: 30;
 `;
 
-const StyledCount = styled.button`
+const StyledCount = styled.div`
   align-items: center;
-  background: ${themeCssVariables.accent.primary};
-  border: none;
-  border-radius: ${themeCssVariables.border.radius.md};
+  border: 1px dashed ${themeCssVariables.border.color.strong};
+  border-radius: 8px;
+  color: ${themeCssVariables.font.color.secondary};
+  corner-shape: round;
+  display: flex;
+  flex-shrink: 0;
+  font-size: ${themeCssVariables.font.size.md};
+  gap: 6px;
+  height: 30px;
+  padding: 0 4px 0 6px;
+  white-space: nowrap;
+`;
+
+const StyledCountBadge = styled.span`
+  align-items: center;
+  background: ${themeCssVariables.accent.accent9};
+  border-radius: 999px;
   color: ${themeCssVariables.font.color.inverted};
+  display: inline-flex;
+  font-size: ${themeCssVariables.font.size.sm};
+  font-weight: ${themeCssVariables.font.weight.semiBold};
+  height: 20px;
+  justify-content: center;
+  min-width: 20px;
+  padding: 0 6px;
+`;
+
+const StyledClearButton = styled.button`
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: ${themeCssVariables.font.color.tertiary};
   cursor: pointer;
   display: flex;
-  font-size: ${themeCssVariables.font.size.sm};
-  font-weight: ${themeCssVariables.font.weight.medium};
-  gap: ${themeCssVariables.spacing[1]};
-  height: 32px;
-  padding: 0 10px;
-  white-space: nowrap;
+  height: 22px;
+  justify-content: center;
+  padding: 0;
+  width: 22px;
 
   &:hover {
-    filter: brightness(0.95);
+    background: ${themeCssVariables.background.transparent.light};
+    color: ${themeCssVariables.font.color.primary};
   }
 `;
 
 const StyledAction = styled.button`
   align-items: center;
-  background: transparent;
-  border: none;
-  border-radius: ${themeCssVariables.border.radius.md};
-  color: ${themeCssVariables.font.color.primary};
-  cursor: pointer;
-  display: flex;
-  font-size: ${themeCssVariables.font.size.sm};
-  gap: ${themeCssVariables.spacing[1]};
-  height: 32px;
-  padding: 0 10px;
-  white-space: nowrap;
-
-  &:hover {
-    background: ${themeCssVariables.background.transparent.light};
-  }
-
-  &:disabled {
-    cursor: default;
-    opacity: 0.5;
-  }
-`;
-
-const StyledMenuWrap = styled.div`
-  position: relative;
-`;
-
-const StyledMenu = styled.div`
   background: ${themeCssVariables.background.primary};
   border: 1px solid ${themeCssVariables.border.color.medium};
-  border-radius: ${themeCssVariables.border.radius.md};
-  bottom: calc(100% + 8px);
-  box-shadow: ${themeCssVariables.boxShadow.strong};
-  display: flex;
-  flex-direction: column;
-  min-width: 220px;
-  padding: 4px;
-  position: absolute;
-  right: 0;
-`;
-
-const StyledMenuItem = styled.button<{ danger?: boolean }>`
-  align-items: center;
-  background: transparent;
-  border: none;
-  border-radius: ${themeCssVariables.border.radius.sm};
-  color: ${({ danger }) =>
-    danger
-      ? themeCssVariables.font.color.danger
-      : themeCssVariables.font.color.primary};
+  border-radius: 8px;
+  color: ${themeCssVariables.font.color.primary};
+  corner-shape: round;
   cursor: pointer;
   display: flex;
-  font-size: ${themeCssVariables.font.size.sm};
-  gap: ${themeCssVariables.spacing[2]};
-  padding: 8px 10px;
-  text-align: left;
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: ${themeCssVariables.font.size.md};
+  font-weight: ${themeCssVariables.font.weight.medium};
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  transition:
+    background 0.12s ease,
+    border-color 0.12s ease;
+  white-space: nowrap;
 
-  &:hover {
-    background: ${themeCssVariables.background.transparent.light};
+  svg {
+    color: ${themeCssVariables.font.color.secondary};
+  }
+
+  &:hover,
+  &[data-popup-open] {
+    background: ${themeCssVariables.background.secondary};
+    border-color: ${themeCssVariables.border.color.strong};
   }
 
   &:disabled {
@@ -204,55 +211,23 @@ const postPeopleAction = (
   );
 };
 
-const CommandActionButton = ({
-  item,
-  icon,
-  label,
-}: {
-  item: CommandMenuItemDefinition;
-  icon?: IconComponent;
-  label?: string;
-}) => {
-  const display = useCommandMenuItemDisplay(item);
-  const Icon = icon ?? display.Icon;
+const MoreCommandItem = ({ item }: { item: CommandMenuItemDefinition }) => {
+  const { Icon, label, handleClick, disabled } =
+    useCommandMenuItemDisplay(item);
+  const isDanger =
+    item.engineComponentKey === EngineComponentKey.DELETE_RECORDS;
 
   return (
-    <StyledAction
-      type="button"
-      disabled={display.disabled}
-      onClick={() => {
-        void display.handleClick();
-      }}
-    >
-      <Icon size={16} />
-      {label ?? display.shortLabel ?? display.label}
-    </StyledAction>
-  );
-};
-
-const MoreCommandItem = ({
-  item,
-  onDone,
-}: {
-  item: CommandMenuItemDefinition;
-  onDone: () => void;
-}) => {
-  const { Icon, label, handleClick, disabled } = useCommandMenuItemDisplay(item);
-  const danger = item.engineComponentKey === EngineComponentKey.DELETE_RECORDS;
-
-  return (
-    <StyledMenuItem
-      type="button"
-      danger={danger}
+    <Menu.Item
+      color={isDanger ? 'danger' : 'neutral'}
       disabled={disabled}
+      startIcon={<Icon />}
       onClick={() => {
         void handleClick();
-        onDone();
       }}
     >
-      <Icon size={16} />
       {label}
-    </StyledMenuItem>
+    </Menu.Item>
   );
 };
 
@@ -264,8 +239,12 @@ const PeopleSelectionActionBarContent = ({
   onClear: () => void;
 }) => {
   const { formatNumber } = useNumberFormat();
+  const { enqueueToast } = useToast();
   const { commandMenuItems } = useContext(CommandMenuContext);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const { connectedAccountId, loading: connectedAccountLoading } =
+    useFirstConnectedAccount();
+  const { openComposeEmailDialog } = useOpenComposeEmailDialog();
+  const navigateSettings = useNavigateSettings();
   const { records, totalCount } = useFindManyRecordsSelectedInContextStore({
     limit: PEOPLE_ACTION_LIMIT,
     recordGqlFields: {
@@ -284,18 +263,73 @@ const PeopleSelectionActionBarContent = ({
   );
   const truncated = (totalCount ?? people.length) > people.length;
 
-  const sendEmail = commandMenuItems.find(
-    (item) => item.engineComponentKey === EngineComponentKey.COMPOSE_EMAIL,
-  );
   const moreItems = commandMenuItems.filter(
-    (item) => item.engineComponentKey !== EngineComponentKey.COMPOSE_EMAIL,
+    (item) =>
+      item.engineComponentKey !== EngineComponentKey.COMPOSE_EMAIL &&
+      resolveCommandMenuItemSection(item) === 'SELECTION',
   );
 
   const runPeopleAction = (
     action: 'add-to-list' | 'enroll-sequence' | 'send-newsletter',
   ) => {
-    setMoreOpen(false);
     postPeopleAction(action, people, truncated);
+  };
+
+  const sendEmail = () => {
+    if (!isDefined(connectedAccountId)) {
+      navigateSettings(SettingsPath.NewAccount);
+      return;
+    }
+
+    const emails = people
+      .map((person) => person.email)
+      .filter((email) => email.includes('@'));
+
+    if (emails.length === 0) {
+      enqueueToast({
+        variant: 'warning',
+        children: t`None of the selected people have an email address.`,
+      });
+      return;
+    }
+
+    if (truncated) {
+      enqueueToast({
+        variant: 'warning',
+        children: t`Only the first ${PEOPLE_ACTION_LIMIT} selected people were added.`,
+      });
+    }
+
+    openComposeEmailDialog({
+      connectedAccountId,
+      defaultTo: emails.join(', '),
+    });
+  };
+
+  const enrichSelected = () => {
+    const ids = records
+      .map((record) => (typeof record.id === 'string' ? record.id : ''))
+      .filter(Boolean);
+    if (ids.length === 0) {
+      enqueueToast({
+        variant: 'warning',
+        children: t`Select at least one person.`,
+      });
+      return;
+    }
+    const posted = postUpgradedEnrich({
+      object: 'person',
+      ids,
+      scope: 'record',
+      truncated,
+      totalCount: totalCount ?? count,
+    });
+    if (!posted) {
+      enqueueToast({
+        variant: 'warning',
+        children: t`Open the CRM from Labs to enrich the selected people.`,
+      });
+    }
   };
 
   if (typeof document === 'undefined') {
@@ -303,57 +337,67 @@ const PeopleSelectionActionBarContent = ({
   }
 
   return createPortal(
-    <StyledBar>
-      <StyledCount type="button" onClick={onClear} aria-label={t`Clear selection`}>
-        {t`${formatNumber(count)} selected`}
-        <IconCancel size={14} />
+    <StyledBar data-click-outside-id={COMMAND_MENU_DROPDOWN_CLICK_OUTSIDE_ID}>
+      <StyledCount>
+        <StyledCountBadge>{formatNumber(count)}</StyledCountBadge>
+        {t`Selected`}
+        <StyledClearButton
+          type="button"
+          onClick={onClear}
+          aria-label={t`Clear selection`}
+        >
+          <IconX size={14} />
+        </StyledClearButton>
       </StyledCount>
-      <StyledAction type="button" onClick={() => runPeopleAction('add-to-list')}>
+      <StyledAction type="button" onClick={enrichSelected}>
+        <IconWand size={16} />
+        {t`Enrich`}
+      </StyledAction>
+      <StyledAction
+        type="button"
+        onClick={() => runPeopleAction('add-to-list')}
+      >
         <IconPlaylistAdd size={16} />
         {t`Add to list`}
       </StyledAction>
-      {isDefined(sendEmail) && (
-        <CommandActionButton
-          item={sendEmail}
-          icon={IconMail}
-          label={t`Send email`}
-        />
-      )}
+      <StyledAction
+        type="button"
+        disabled={connectedAccountLoading}
+        onClick={sendEmail}
+      >
+        <IconMail size={16} />
+        {t`Send email`}
+      </StyledAction>
       <StyledAction
         type="button"
         onClick={() => runPeopleAction('enroll-sequence')}
       >
-        <IconList size={16} />
+        <IconSend size={16} />
         {t`Enroll in sequence`}
       </StyledAction>
-      <StyledAction
-        type="button"
-        onClick={() => runPeopleAction('send-newsletter')}
-      >
-        <IconSend size={16} />
-        {t`Send newsletter`}
-      </StyledAction>
-      <StyledMenuWrap>
-        <StyledAction
-          type="button"
-          aria-expanded={moreOpen}
-          onClick={() => setMoreOpen((open) => !open)}
-        >
+      <Menu.Root>
+        <Menu.Trigger render={<StyledAction type="button" />}>
           {t`More`}
-          <IconDotsVertical size={16} />
-        </StyledAction>
-        {moreOpen && (
-          <StyledMenu>
-            {moreItems.map((item) => (
-              <MoreCommandItem
-                key={item.id}
-                item={item}
-                onDone={() => setMoreOpen(false)}
-              />
-            ))}
-          </StyledMenu>
-        )}
-      </StyledMenuWrap>
+          <IconChevronDown size={14} />
+        </Menu.Trigger>
+        <Menu.Popup
+          side="top"
+          align="end"
+          sideOffset={10}
+          data-click-outside-id={COMMAND_MENU_DROPDOWN_CLICK_OUTSIDE_ID}
+        >
+          <Menu.Item
+            startIcon={<IconBroadcast />}
+            onClick={() => runPeopleAction('send-newsletter')}
+          >
+            {t`Send newsletter`}
+          </Menu.Item>
+          {moreItems.length > 0 && <Menu.Separator />}
+          {moreItems.map((item) => (
+            <MoreCommandItem key={item.id} item={item} />
+          ))}
+        </Menu.Popup>
+      </Menu.Root>
     </StyledBar>,
     document.body,
   );
@@ -362,7 +406,7 @@ const PeopleSelectionActionBarContent = ({
 export const PeopleSelectionActionBar = () => {
   const workspaceSurface = useWorkspaceSurface();
   const { objectNameSingular } = useRecordIndexContextOrThrow();
-  const selectedCount = useAtomComponentStateValue(
+  const contextStoreNumberOfSelectedRecords = useAtomComponentStateValue(
     contextStoreNumberOfSelectedRecordsComponentState,
   );
   const { resetRecordIndexSelection } = useResetRecordIndexSelection();
@@ -370,7 +414,7 @@ export const PeopleSelectionActionBar = () => {
   const visible =
     workspaceSurface.type === 'main' &&
     objectNameSingular === CoreObjectNameSingular.Person &&
-    selectedCount > 0;
+    contextStoreNumberOfSelectedRecords > 0;
 
   if (!visible) {
     return null;
@@ -382,7 +426,7 @@ export const PeopleSelectionActionBar = () => {
       containerType={CommandMenuItemContainerType.IndexPageHeader}
     >
       <PeopleSelectionActionBarContent
-        count={selectedCount}
+        count={contextStoreNumberOfSelectedRecords}
         onClear={resetRecordIndexSelection}
       />
     </CommandMenuContextProvider>

@@ -1,6 +1,8 @@
 import { WorkspaceSetupChatSidePanelEffect } from '@/onboarding/effect-components/WorkspaceSetupChatSidePanelEffect';
 import { CommandMenuForMobile } from '@/command-menu/components/CommandMenuForMobile';
 import { useCommandMenuHotKeys } from '@/command-menu/hooks/useCommandMenuHotKeys';
+import { ComposeEmailDialog } from '@/activities/emails/components/ComposeEmailDialog';
+import { QuickSearchDialog } from '@/quick-search/components/QuickSearchDialog';
 import { RouteContextStoreProvider } from '@/context-store/components/RouteContextStoreProvider';
 import { SidePanelForDesktop } from '@/side-panel/components/SidePanelForDesktop';
 import { SidePanelPathUrlSyncEffect } from '@/side-panel/routing/components/SidePanelPathUrlSyncEffect';
@@ -56,6 +58,8 @@ export const MainAppLayoutWithSidePanel = () => {
         <Outlet />
       </StyledContent>
       {isMobile ? <CommandMenuForMobile /> : <SidePanelForDesktop />}
+      <QuickSearchDialog />
+      <ComposeEmailDialog />
     </StyledRow>
   );
 };

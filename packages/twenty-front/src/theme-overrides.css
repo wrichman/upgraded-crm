@@ -1,0 +1,33 @@
+/* Softer, rounder surfaces than the stock twenty-ui tokens.
+   Loaded after twenty-ui/theme-*.css so these win at equal specificity. */
+
+.light,
+.dark {
+  --t-border-radius-sm: 6px;
+  --t-border-radius-md: 10px;
+  --t-border-radius-lg: 16px;
+}
+
+.light {
+  --t-box-shadow-light:
+    0px 1px 2px 0px rgba(15, 23, 42, 0.06),
+    0px 0px 0px 1px rgba(15, 23, 42, 0.04);
+  --t-box-shadow-strong:
+    0px 12px 32px -8px rgba(15, 23, 42, 0.18),
+    0px 2px 6px 0px rgba(15, 23, 42, 0.06);
+  --t-box-shadow-super-heavy:
+    0px 0px 0px 1px rgba(15, 23, 42, 0.06),
+    0px 24px 64px -12px rgba(15, 23, 42, 0.28),
+    0px 4px 12px 0px rgba(15, 23, 42, 0.08);
+}
+
+/* twenty-ui doubles radii for squircle corners; keep that ratio so the
+   overrides above do not undo it in Chromium. */
+@supports (corner-shape: squircle) {
+  .light,
+  .dark {
+    --t-border-radius-sm: 10px;
+    --t-border-radius-md: 18px;
+    --t-border-radius-lg: 28px;
+  }
+}
