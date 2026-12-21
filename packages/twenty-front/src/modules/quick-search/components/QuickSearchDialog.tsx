@@ -420,6 +420,7 @@ const QuickSearchContent = ({ onClose }: QuickSearchContentProps) => {
               objectNameSingular={activeItem.objectNameSingular}
               recordId={activeItem.recordId}
               label={activeItem.label}
+              isEditable
             />
           </StyledPreview>
         )}

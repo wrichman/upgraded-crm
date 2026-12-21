@@ -36,10 +36,12 @@ const StyledInlineCellEditModeContainer = styled.div`
 
 type RecordInlineCellEditModeProps = {
   children: React.ReactNode;
+  isInModal?: boolean;
 };
 
 export const RecordInlineCellEditMode = ({
   children,
+  isInModal = false,
 }: RecordInlineCellEditModeProps) => {
   const { isCentered } = useContext(RecordInlineCellContext);
 
@@ -108,6 +110,7 @@ export const RecordInlineCellEditMode = ({
         {createPortal(
           <StyledDropdownContentContainer
             data-floating-ui-viewport
+            isDropdownInModal={isInModal}
             ref={refs.setFloating}
             style={floatingStyles}
           >
