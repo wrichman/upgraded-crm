@@ -4,14 +4,49 @@ import { isActiveFieldMetadataItem } from '@/object-metadata/utils/isActiveField
 import { recordPageLayoutByObjectMetadataIdFamilySelector } from '@/page-layout/states/selectors/recordPageLayoutByObjectMetadataIdFamilySelector';
 import { useFieldsWidgetGroups } from '@/page-layout/widgets/fields/hooks/useFieldsWidgetGroups';
 import { useFieldsWidgetHiddenFields } from '@/page-layout/widgets/fields/hooks/useFieldsWidgetHiddenFields';
+import {
+  type FieldsWidgetGroup,
+  type FieldsWidgetGroupField,
+} from '@/page-layout/widgets/fields/types/FieldsWidgetGroup';
+import { isWidgetConfigurationOfType } from '@/side-panel/pages/page-layout/utils/isWidgetConfigurationOfType';
 import { useAtomFamilySelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilySelectorValue';
 import { useViewOrDefaultView } from '@/views/hooks/useViewOrDefaultView';
+import { isNonEmptyString } from '@sniptt/guards';
 import { useMemo } from 'react';
 import { isDefined } from 'twenty-shared/utils';
-import {
-  type FieldsConfiguration,
-  WidgetType,
-} from '~/generated-metadata/graphql';
+import { WidgetType } from '~/generated-metadata/graphql';
+
+const EMPTY_FIELDS_WIDGET_GROUPS: FieldsWidgetGroup[] = [];
+const EMPTY_FIELDS_WIDGET_HIDDEN_FIELDS: FieldsWidgetGroupField[] = [];
+
+const useGatedFieldsWidgetPreviewFields = ({
+  viewId,
+  objectNameSingular,
+}: {
+  viewId: string | null;
+  objectNameSingular: string;
+}): {
+  groups: FieldsWidgetGroup[];
+  hiddenFields: FieldsWidgetGroupField[];
+} => {
+  const { groups } = useFieldsWidgetGroups({
+    viewId,
+    objectNameSingular,
+  });
+  const { hiddenFields } = useFieldsWidgetHiddenFields({
+    viewId,
+    objectNameSingular,
+  });
+
+  if (!isNonEmptyString(viewId)) {
+    return {
+      groups: EMPTY_FIELDS_WIDGET_GROUPS,
+      hiddenFields: EMPTY_FIELDS_WIDGET_HIDDEN_FIELDS,
+    };
+  }
+
+  return { groups, hiddenFields };
+};
 
 // The preview follows the record page's Fields widget, so the field order is
 // configured in one place. Objects without that widget fall back to the
@@ -32,17 +67,16 @@ export const useSidePanelSearchRecordPreviewFields = (
     .flatMap((tab) => tab.widgets)
     .find((widget) => widget.type === WidgetType.FIELDS);
 
+  const fieldsConfiguration = fieldsWidget?.configuration;
+
   const fieldsWidgetViewId =
-    (fieldsWidget?.configuration as FieldsConfiguration | undefined)?.viewId ??
-    null;
+    isWidgetConfigurationOfType(fieldsConfiguration, 'FieldsConfiguration') &&
+    isNonEmptyString(fieldsConfiguration.viewId)
+      ? fieldsConfiguration.viewId
+      : null;
 
-  const { groups: fieldsWidgetGroups } = useFieldsWidgetGroups({
-    viewId: fieldsWidgetViewId,
-    objectNameSingular: objectMetadataItem.nameSingular,
-  });
-
-  const { hiddenFields: fieldsWidgetHiddenFields } =
-    useFieldsWidgetHiddenFields({
+  const { groups: fieldsWidgetGroups, hiddenFields: fieldsWidgetHiddenFields } =
+    useGatedFieldsWidgetPreviewFields({
       viewId: fieldsWidgetViewId,
       objectNameSingular: objectMetadataItem.nameSingular,
     });
