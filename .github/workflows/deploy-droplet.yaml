@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "packages/twenty-front/**"
+      - "packages/twenty-shared/**"
+      - "packages/twenty-ui/**"
       - "scripts/deploy-crm-front.sh"
       - "scripts/install-crm-front.sh"
       - ".github/workflows/deploy-droplet.yaml"
@@ -33,4 +35,4 @@ jobs:
         env:
           CRM_SSH_KEY: ${{ secrets.DROPLET_SSH_KEY }}
           CRM_HOST: ${{ secrets.DROPLET_HOST }}
-        run: ./scripts/deploy-crm-front.sh production
+        run: SKIP_BUILD=1 ./scripts/deploy-crm-front.sh production

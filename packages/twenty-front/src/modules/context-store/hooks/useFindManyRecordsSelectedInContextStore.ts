@@ -17,12 +17,10 @@ import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomState
 export const useFindManyRecordsSelectedInContextStore = ({
   instanceId,
   limit = 3,
-  skip = false,
   recordGqlFields,
 }: {
   instanceId?: string;
   limit?: number;
-  skip?: boolean;
   recordGqlFields?: RecordGqlOperationGqlRecordFields;
 }) => {
   const contextStoreCurrentObjectMetadataItemId = useAtomComponentStateValue(
@@ -91,9 +89,8 @@ export const useFindManyRecordsSelectedInContextStore = ({
     ],
     recordGqlFields,
     skip:
-      skip ||
-      (contextStoreTargetedRecordsRule.mode === 'selection' &&
-        contextStoreTargetedRecordsRule.selectedRecordIds.length === 0),
+      contextStoreTargetedRecordsRule.mode === 'selection' &&
+      contextStoreTargetedRecordsRule.selectedRecordIds.length === 0,
     limit,
   });
 
