@@ -19,7 +19,7 @@
       content="https://raw.githubusercontent.com/twentyhq/twenty/main/docs/static/img/social-card.png"
     />
     <meta property="og:description" content="A modern open-source CRM" />
-    <meta property="og:title" content="Twenty" />
+    <meta property="og:title" content="Upgraded" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:image"
@@ -27,8 +27,8 @@
     />
 
     <meta name="twitter:description" content="A modern open-source CRM" />
-    <meta name="twitter:title" content="Twenty" />
-    <title>Twenty</title>
+    <meta name="twitter:title" content="Upgraded" />
+    <title>Upgraded</title>
     <!-- BEGIN: Twenty Config -->
     <script id="twenty-env-config">
       window._env_ = {
@@ -84,6 +84,18 @@
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root"></div>
+    <script>
+      // When mailbox OAuth was opened from the embedded CRM, refresh that
+      // frame and close this tab once Google returns to the accounts page.
+      (function () {
+        try {
+          if (!window.opener || window.opener === window || window.opener.closed) return;
+          if (!/\/settings\/accounts/.test(window.location.pathname)) return;
+          window.opener.location.reload();
+          window.close();
+        } catch (e) {}
+      })();
+    </script>
     <script type="module" src="/src/index.tsx"></script>
   </body>
 </html>

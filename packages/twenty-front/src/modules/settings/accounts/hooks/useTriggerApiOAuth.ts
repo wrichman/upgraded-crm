@@ -48,6 +48,12 @@ export const useTriggerApisOAuth = () => {
     ) => {
       const authServerUrl = REACT_APP_SERVER_BASE_URL;
 
+      // Google and Microsoft refuse to render their consent pages inside an
+      // iframe. Open the tab during the click, before the token request, so
+      // the browser does not treat it as a popup.
+      const embedded = window.top !== window.self;
+      const popup = embedded ? window.open('', '_blank') : null;
+
       const transientToken = await generateTransientToken();
 
       const token =
@@ -73,7 +79,19 @@ export const useTriggerApisOAuth = () => {
         ? `&skipMessageChannelConfiguration=${skipMessageChannelConfiguration}`
         : '';
 
-      redirect(`${authServerUrl}/auth/${getProviderUrl(provider)}?${params}`);
+      const oauthUrl = `${authServerUrl}/auth/${getProviderUrl(provider)}?${params}`;
+
+      if (popup && !popup.closed) {
+        popup.location.href = oauthUrl;
+        return;
+      }
+
+      if (embedded && window.top) {
+        window.top.location.assign(oauthUrl);
+        return;
+      }
+
+      redirect(oauthUrl);
     },
     [generateTransientToken, redirect],
   );

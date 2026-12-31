@@ -12,6 +12,7 @@ jest.mock('twenty-ui/components', () => ({
 }));
 
 const mockWriteText = jest.fn();
+const mockExecCommand = jest.fn();
 
 const setIsSecureContext = (isSecureContext: boolean) => {
   Object.defineProperty(window, 'isSecureContext', {
@@ -35,6 +36,11 @@ describe('useCopyToClipboard', () => {
       value: { writeText: mockWriteText },
     });
     setIsSecureContext(true);
+    mockExecCommand.mockReturnValue(false);
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: mockExecCommand,
+    });
   });
 
   describe('copyToClipboard', () => {
@@ -93,10 +99,30 @@ describe('useCopyToClipboard', () => {
         await result.current.copyToClipboardWithoutSuccessToast('hello');
       });
 
+      expect(mockExecCommand).toHaveBeenCalledWith('copy');
       expect(mockEnqueueToast).toHaveBeenCalledWith(
         expect.objectContaining({
           variant: 'error',
           children: "Couldn't copy to clipboard",
+        }),
+      );
+    });
+
+    it('should copy through a selection when the clipboard API is denied', async () => {
+      mockWriteText.mockRejectedValue(new Error('denied'));
+      mockExecCommand.mockReturnValue(true);
+
+      const { result } = renderUseCopyToClipboard();
+
+      await act(async () => {
+        await result.current.copyToClipboard('view link', 'Link copied');
+      });
+
+      expect(mockExecCommand).toHaveBeenCalledWith('copy');
+      expect(mockEnqueueToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variant: 'success',
+          children: 'Link copied',
         }),
       );
     });
