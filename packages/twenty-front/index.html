@@ -85,12 +85,12 @@
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root"></div>
     <script>
-      // When mailbox OAuth was opened from the embedded CRM, refresh that
-      // frame and close this tab once Google returns to the accounts page.
+      // Close only when the embed opener marked this return with embedOAuth,
+      // not because the path happens to be under /settings/accounts.
       (function () {
         try {
           if (!window.opener || window.opener === window || window.opener.closed) return;
-          if (!/\/settings\/accounts/.test(window.location.pathname)) return;
+          if (!new URLSearchParams(window.location.search).has('embedOAuth')) return;
           window.opener.location.reload();
           window.close();
         } catch (e) {}

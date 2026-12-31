@@ -1,4 +1,5 @@
 import { useMutation } from '@apollo/client/react';
+import { useLingui } from '@lingui/react/macro';
 import {
   type MessageChannelVisibility,
   type CalendarChannelVisibility,
@@ -7,7 +8,8 @@ import { useCallback } from 'react';
 import { type AppPath, ConnectedAccountProvider } from 'twenty-shared/types';
 
 import { useRedirect } from '@/domain-manager/hooks/useRedirect';
-import { CustomError } from 'twenty-shared/utils';
+import { CustomError, isDefined } from 'twenty-shared/utils';
+import { useToast } from 'twenty-ui/components';
 import { REACT_APP_SERVER_BASE_URL } from '~/config';
 import { GenerateTransientTokenDocument } from '~/generated-metadata/graphql';
 
@@ -28,6 +30,8 @@ const getProviderUrl = (provider: ConnectedAccountProvider) => {
 export const useTriggerApisOAuth = () => {
   const [generateTransientToken] = useMutation(GenerateTransientTokenDocument);
   const { redirect } = useRedirect();
+  const { enqueueToast } = useToast();
+  const { t } = useLingui();
 
   const triggerApisOAuth = useCallback(
     async (
@@ -54,46 +58,64 @@ export const useTriggerApisOAuth = () => {
       const embedded = window.top !== window.self;
       const popup = embedded ? window.open('', '_blank') : null;
 
-      const transientToken = await generateTransientToken();
+      try {
+        const transientToken = await generateTransientToken();
 
-      const token =
-        transientToken.data?.generateTransientToken.transientToken.token;
+        const token =
+          transientToken.data?.generateTransientToken.transientToken.token;
 
-      let params = `transientToken=${token}`;
+        // The popup IIFE closes on this query flag, not on /settings/accounts.
+        let oauthRedirectLocation = redirectLocation;
 
-      params += redirectLocation
-        ? `&redirectLocation=${encodeURIComponent(redirectLocation)}`
-        : '';
+        if (embedded && isDefined(oauthRedirectLocation)) {
+          const url = new URL(oauthRedirectLocation, window.location.origin);
 
-      params += calendarVisibility
-        ? `&calendarVisibility=${calendarVisibility}`
-        : '';
+          url.searchParams.set('embedOAuth', '1');
+          oauthRedirectLocation = `${url.pathname}${url.search}${url.hash}`;
+        }
 
-      params += messageVisibility
-        ? `&messageVisibility=${messageVisibility}`
-        : '';
+        let params = `transientToken=${token}`;
 
-      params += loginHint ? `&loginHint=${loginHint}` : '';
+        params += oauthRedirectLocation
+          ? `&redirectLocation=${encodeURIComponent(oauthRedirectLocation)}`
+          : '';
 
-      params += skipMessageChannelConfiguration
-        ? `&skipMessageChannelConfiguration=${skipMessageChannelConfiguration}`
-        : '';
+        params += calendarVisibility
+          ? `&calendarVisibility=${calendarVisibility}`
+          : '';
 
-      const oauthUrl = `${authServerUrl}/auth/${getProviderUrl(provider)}?${params}`;
+        params += messageVisibility
+          ? `&messageVisibility=${messageVisibility}`
+          : '';
 
-      if (popup && !popup.closed) {
-        popup.location.href = oauthUrl;
-        return;
+        params += loginHint ? `&loginHint=${loginHint}` : '';
+
+        params += skipMessageChannelConfiguration
+          ? `&skipMessageChannelConfiguration=${skipMessageChannelConfiguration}`
+          : '';
+
+        const oauthUrl = `${authServerUrl}/auth/${getProviderUrl(provider)}?${params}`;
+
+        if (popup && !popup.closed) {
+          popup.location.href = oauthUrl;
+          return;
+        }
+
+        if (embedded) {
+          enqueueToast({
+            variant: 'error',
+            children: t`Allow popups to connect your mailbox`,
+          });
+          return;
+        }
+
+        redirect(oauthUrl);
+      } catch (error) {
+        popup?.close();
+        throw error;
       }
-
-      if (embedded && window.top) {
-        window.top.location.assign(oauthUrl);
-        return;
-      }
-
-      redirect(oauthUrl);
     },
-    [generateTransientToken, redirect],
+    [enqueueToast, generateTransientToken, redirect, t],
   );
 
   return { triggerApisOAuth };
