@@ -121,7 +121,7 @@ export const SettingsCommunity = () => {
         <Section.Root>
           <Section.Header
             title={t`Partners`}
-            description={t`Hire a partner to help you implement and customize Twenty.`}
+            description={t`Hire a partner to help you implement and customize Upgraded.`}
           />
           <StyledCardLink
             href="https://twenty.com/partners/list"

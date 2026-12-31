@@ -162,7 +162,7 @@ export const useEndSubscriptionTrialPeriod = () => {
     } catch {
       enqueueToast({
         variant: 'error',
-        children: t`Error while ending trial period. Please contact Twenty team.`,
+        children: t`Error while ending trial period. Please contact Upgraded team.`,
       });
       return { success: false };
     } finally {
