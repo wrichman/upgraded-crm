@@ -6,9 +6,9 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 target=${1:-}
 build="$root/packages/twenty-front/build"
-host=${CRM_HOST:-146.190.213.128}
 local_compose="$root/upgraded-crm/docker-compose.yml"
 local_front="$root/upgraded-crm/front"
+fork_marker="open-in-revenue-agent"
 
 usage() {
   echo "Usage: $0 local|production|both" >&2
@@ -16,6 +16,13 @@ usage() {
 }
 
 [[ "$target" == "local" || "$target" == "production" || "$target" == "both" ]] || usage
+
+if [[ "$target" == "production" || "$target" == "both" ]]; then
+  if [[ -z "${CRM_HOST:-}" ]]; then
+    echo "CRM_HOST is required for production deploys; refusing to use a hardcoded host." >&2
+    exit 1
+  fi
+fi
 
 if [[ "${SKIP_BUILD:-}" != "1" ]]; then
   echo "Building frontend"
@@ -26,8 +33,8 @@ if [[ ! -f "$build/index.html" ]]; then
   echo "No frontend build at $build" >&2
   exit 1
 fi
-if ! grep -q "Run Revenue Agent" "$build"/assets/*.js; then
-  echo "Build is missing the People header labels. Refusing to deploy it." >&2
+if ! grep -qF "$fork_marker" "$build"/assets/*.js; then
+  echo "Build is missing the fork marker ${fork_marker}. Refusing to deploy it." >&2
   exit 1
 fi
 
@@ -36,20 +43,10 @@ deploy_local() {
     echo "Local compose not found at $local_compose" >&2
     exit 1
   fi
-  python3 - "$local_compose" <<'PY'
-import pathlib, sys
-path = pathlib.Path(sys.argv[1])
-text = path.read_text()
-needle = "      - server-local-data:/app/packages/twenty-server/.local-storage\n"
-mount = needle + "      - ./front:/app/packages/twenty-server/dist/front:ro\n"
-if "dist/front" not in text:
-    if needle not in text:
-        raise SystemExit("Could not find the server storage volume in docker-compose.yml")
-    path.write_text(text.replace(needle, mount, 1))
-    print("Added local frontend mount")
-else:
-    print("Local frontend mount already present")
-PY
+  if ! grep -q '/app/packages/twenty-server/dist/front' "$local_compose"; then
+    echo "Expected frontend mount ./front:/app/packages/twenty-server/dist/front is missing from $local_compose" >&2
+    exit 1
+  fi
   mkdir -p "$local_front"
   rsync -a --delete "$build/" "$local_front/"
   find "$local_front" -name '._*' -delete
@@ -79,9 +76,9 @@ deploy_production() {
     chmod 600 "$keyfile"
     ssh_opts+=(-i "$keyfile")
   fi
-  echo "Copying frontend to $host"
-  COPYFILE_DISABLE=1 tar --no-xattrs -C "$build" -czf - . | ssh "${ssh_opts[@]}" "root@$host" 'rm -rf /tmp/crm-front-src && mkdir -p /tmp/crm-front-src && tar -xzf - -C /tmp/crm-front-src'
-  ssh "${ssh_opts[@]}" "root@$host" 'bash -s' < "$root/scripts/install-crm-front.sh"
+  echo "Copying frontend to $CRM_HOST"
+  COPYFILE_DISABLE=1 tar --no-xattrs -C "$build" -czf - . | ssh "${ssh_opts[@]}" "root@$CRM_HOST" 'rm -rf /tmp/crm-front-src && mkdir -p /tmp/crm-front-src && tar -xzf - -C /tmp/crm-front-src'
+  ssh "${ssh_opts[@]}" "root@$CRM_HOST" 'bash -s' < "$root/scripts/install-crm-front.sh"
 }
 
 case "$target" in

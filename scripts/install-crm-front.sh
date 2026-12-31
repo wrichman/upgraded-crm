@@ -30,5 +30,8 @@ for _ in $(seq 1 36); do
   sleep 5
 done
 
-echo "Server did not become healthy. Previous frontend is at /opt/twenty/front.bak-$stamp" >&2
+echo "Server did not become healthy. Restoring /opt/twenty/front.bak-$stamp" >&2
+rsync -a --delete "/opt/twenty/front.bak-$stamp/" "$front_dir/"
+find "$front_dir" -name '._*' -delete
+docker restart twenty-server-1 >/dev/null
 exit 1
