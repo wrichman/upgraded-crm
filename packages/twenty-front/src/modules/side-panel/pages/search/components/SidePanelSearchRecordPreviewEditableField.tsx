@@ -1,9 +1,9 @@
 import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
 import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataItem';
+import { formatFieldMetadataItemAsColumnDefinition } from '@/object-metadata/utils/formatFieldMetadataItemAsColumnDefinition';
 import { RecordFieldsScopeContextProvider } from '@/object-record/record-field-list/contexts/RecordFieldsScopeContext';
 import { FieldContextProvider } from '@/object-record/record-field/ui/components/FieldContextProvider';
 import { FieldInput } from '@/object-record/record-field/ui/components/FieldInput';
-import { FieldContext } from '@/object-record/record-field/ui/contexts/FieldContext';
 import { useInitDraftValue } from '@/object-record/record-field/ui/hooks/useInitDraftValue';
 import { useOpenFieldInputEditMode } from '@/object-record/record-field/ui/hooks/useOpenFieldInputEditMode';
 import { RecordFieldComponentInstanceContext } from '@/object-record/record-field/ui/states/contexts/RecordFieldComponentInstanceContext';
@@ -16,7 +16,6 @@ import { FieldWidgetInputContextProvider } from '@/page-layout/widgets/field/com
 import { useIsFieldWidgetEditing } from '@/page-layout/widgets/field/hooks/useIsFieldWidgetEditing';
 import { useOpenFieldWidgetFieldInputEditMode } from '@/page-layout/widgets/field/hooks/useOpenFieldWidgetFieldInputEditMode';
 import { useSetActiveDropdownFocusIdAndMemorizePrevious } from '@/ui/layout/dropdown/hooks/useSetFocusedDropdownIdAndMemorizePrevious';
-import { useContext } from 'react';
 
 const INSTANCE_ID_PREFIX = 'side-panel-search-record-preview';
 
@@ -47,7 +46,7 @@ const SidePanelSearchRecordPreviewEditModePortal = ({
       onCloseEditMode={closeFieldInput}
     >
       <FieldWidgetInputContextProvider>
-        <RecordInlineCellEditMode isInModal>
+        <RecordInlineCellEditMode isDropdownInModal>
           <FieldInput />
         </RecordInlineCellEditMode>
       </FieldWidgetInputContextProvider>
@@ -55,22 +54,42 @@ const SidePanelSearchRecordPreviewEditModePortal = ({
   );
 };
 
-type SidePanelSearchRecordPreviewInlineCellProps = {
-  instanceId: string;
+type SidePanelSearchRecordPreviewEditableFieldProps = {
+  objectMetadataItem: EnrichedObjectMetadataItem;
+  fieldMetadataItem: FieldMetadataItem;
+  recordId: string;
+  position: number;
+  loading?: boolean;
 };
 
-// Opening has to seed the draft with the current value, otherwise the input
-// starts empty and closing it persists the empty value
-const SidePanelSearchRecordPreviewInlineCell = ({
-  instanceId,
-}: SidePanelSearchRecordPreviewInlineCellProps) => {
-  const fieldContext = useContext(FieldContext);
-  const { recordId, fieldDefinition } = fieldContext;
+export const SidePanelSearchRecordPreviewEditableField = ({
+  objectMetadataItem,
+  fieldMetadataItem,
+  recordId,
+  position,
+  loading = false,
+}: SidePanelSearchRecordPreviewEditableFieldProps) => {
+  const instanceId = getRecordFieldInputInstanceId({
+    recordId,
+    fieldName: fieldMetadataItem.name,
+    prefix: INSTANCE_ID_PREFIX,
+  });
+
+  const fieldDefinition = formatFieldMetadataItemAsColumnDefinition({
+    field: fieldMetadataItem,
+    position,
+    objectMetadataItem,
+    showLabel: true,
+    labelWidth: 90,
+  });
+
   const initDraftValue = useInitDraftValue();
   const { setActiveDropdownFocusIdAndMemorizePrevious } =
     useSetActiveDropdownFocusIdAndMemorizePrevious();
   const { openFieldInput } = useOpenFieldInputEditMode();
 
+  // Opening has to seed the draft with the current value, otherwise the input
+  // starts empty and closing it persists the empty value
   const handleOpenEditMode = () => {
     initDraftValue({
       recordId,
@@ -91,34 +110,6 @@ const SidePanelSearchRecordPreviewInlineCell = ({
   };
 
   return (
-    <FieldContext.Provider
-      value={{ ...fieldContext, onOpenEditMode: handleOpenEditMode }}
-    >
-      <RecordInlineCell instanceIdPrefix={INSTANCE_ID_PREFIX} />
-    </FieldContext.Provider>
-  );
-};
-
-type SidePanelSearchRecordPreviewEditableFieldProps = {
-  objectMetadataItem: EnrichedObjectMetadataItem;
-  fieldMetadataItem: FieldMetadataItem;
-  recordId: string;
-  position: number;
-};
-
-export const SidePanelSearchRecordPreviewEditableField = ({
-  objectMetadataItem,
-  fieldMetadataItem,
-  recordId,
-  position,
-}: SidePanelSearchRecordPreviewEditableFieldProps) => {
-  const instanceId = getRecordFieldInputInstanceId({
-    recordId,
-    fieldName: fieldMetadataItem.name,
-    prefix: INSTANCE_ID_PREFIX,
-  });
-
-  return (
     <RecordFieldsScopeContextProvider value={{ scopeInstanceId: recordId }}>
       <RecordFieldComponentInstanceContext.Provider value={{ instanceId }}>
         <FieldContextProvider
@@ -128,8 +119,12 @@ export const SidePanelSearchRecordPreviewEditableField = ({
           fieldPosition={position}
           anchorId={instanceId}
           isDisplayModeFixHeight
+          onOpenEditMode={handleOpenEditMode}
         >
-          <SidePanelSearchRecordPreviewInlineCell instanceId={instanceId} />
+          <RecordInlineCell
+            instanceIdPrefix={INSTANCE_ID_PREFIX}
+            loading={loading}
+          />
         </FieldContextProvider>
         <SidePanelSearchRecordPreviewEditModePortal
           objectMetadataItem={objectMetadataItem}

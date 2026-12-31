@@ -9,13 +9,13 @@ import { Avatar } from 'twenty-ui/primitives/data-display';
 import { Dialog } from 'twenty-ui/primitives/surfaces';
 import { themeCssVariables } from 'twenty-ui/theme';
 
+import { QuickSearchRecordPreviewCard } from '@/quick-search/components/QuickSearchRecordPreviewCard';
 import { QUICK_SEARCH_DIALOG_ID } from '@/quick-search/constants/QuickSearchDialogId';
 import { useQuickSearchActions } from '@/quick-search/hooks/useQuickSearchActions';
 import { useQuickSearchRecords } from '@/quick-search/hooks/useQuickSearchRecords';
 import { type QuickSearchItem } from '@/quick-search/types/QuickSearchItem';
 import { useOpenAskAiPageInSidePanel } from '@/side-panel/hooks/useOpenAskAiPageInSidePanel';
 import { useOpenRecordInSidePanel } from '@/side-panel/hooks/useOpenRecordInSidePanel';
-import { SidePanelSearchRecordPreviewCard } from '@/side-panel/pages/search/components/SidePanelSearchRecordPreviewCard';
 import { SIDE_PANEL_SEARCH_RECORD_PREVIEW_WIDTH } from '@/side-panel/pages/search/constants/SidePanelSearchRecordPreviewWidth';
 import { DialogInstance } from '@/ui/layout/dialog/components/DialogInstance';
 import { useDialog } from '@/ui/layout/dialog/hooks/useDialog';
@@ -415,12 +415,11 @@ const QuickSearchContent = ({ onClose }: QuickSearchContentProps) => {
 
         {shouldShowPreview && (
           <StyledPreview>
-            <SidePanelSearchRecordPreviewCard
+            <QuickSearchRecordPreviewCard
               key={activeItem.recordId}
               objectNameSingular={activeItem.objectNameSingular}
               recordId={activeItem.recordId}
               label={activeItem.label}
-              isEditable
             />
           </StyledPreview>
         )}

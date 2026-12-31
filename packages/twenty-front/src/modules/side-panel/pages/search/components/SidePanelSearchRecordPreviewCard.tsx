@@ -12,7 +12,6 @@ import { FieldWidgetShowMoreButton } from '@/page-layout/widgets/field/component
 import { HeaderIdentifier } from '@/ui/layout/page/components/HeaderIdentifier';
 import { SIDE_PANEL_SEARCH_RECORD_PREVIEW_MAX_COLLAPSED_FIELDS } from '@/side-panel/pages/search/constants/SidePanelSearchRecordPreviewMaxCollapsedFields';
 import { SIDE_PANEL_SEARCH_RECORD_PREVIEW_WIDTH } from '@/side-panel/pages/search/constants/SidePanelSearchRecordPreviewWidth';
-import { SidePanelSearchRecordPreviewEditableField } from '@/side-panel/pages/search/components/SidePanelSearchRecordPreviewEditableField';
 import { useSidePanelSearchRecordPreviewFields } from '@/side-panel/pages/search/hooks/useSidePanelSearchRecordPreviewFields';
 import { useSidePanelSearchRecordPreviewRecord } from '@/side-panel/pages/search/hooks/useSidePanelSearchRecordPreviewRecord';
 import { useAtomFamilySelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilySelectorValue';
@@ -62,12 +61,12 @@ const StyledFieldList = styled.div`
 `;
 
 // Rows keep a fixed height so the card does not resize as values arrive
-const StyledFieldRow = styled.div<{ isEditable: boolean }>`
+const StyledFieldRow = styled.div`
   align-items: center;
   box-sizing: border-box;
   display: flex;
   gap: ${themeCssVariables.spacing[2]};
-  height: ${({ isEditable }) => (isEditable ? '32px' : '24px')};
+  height: 24px;
 `;
 
 const StyledFieldLabel = styled.div`
@@ -109,14 +108,12 @@ type SidePanelSearchRecordPreviewCardProps = {
   objectNameSingular: string;
   recordId: string;
   label: string;
-  isEditable?: boolean;
 };
 
 export const SidePanelSearchRecordPreviewCard = ({
   objectNameSingular,
   recordId,
   label,
-  isEditable = false,
 }: SidePanelSearchRecordPreviewCardProps) => {
   const { objectMetadataItem } = useObjectMetadataItem({ objectNameSingular });
   const { getIcon } = useIcons();
@@ -169,19 +166,6 @@ export const SidePanelSearchRecordPreviewCard = ({
 
     const FieldIcon = getIcon(fieldMetadataItem.icon);
 
-    if (isEditable && isRecordLoaded) {
-      return (
-        <StyledFieldRow key={fieldMetadataItem.id} isEditable>
-          <SidePanelSearchRecordPreviewEditableField
-            objectMetadataItem={objectMetadataItem}
-            fieldMetadataItem={fieldMetadataItem}
-            recordId={recordId}
-            position={index}
-          />
-        </StyledFieldRow>
-      );
-    }
-
     const instanceId = getRecordFieldInputInstanceId({
       recordId,
       fieldName: fieldMetadataItem.name,
@@ -189,7 +173,7 @@ export const SidePanelSearchRecordPreviewCard = ({
     });
 
     return (
-      <StyledFieldRow key={fieldMetadataItem.id} isEditable={isEditable}>
+      <StyledFieldRow key={fieldMetadataItem.id}>
         <StyledFieldLabel>
           <StyledFieldIcon>
             <FieldIcon size={16} />
@@ -247,17 +231,18 @@ export const SidePanelSearchRecordPreviewCard = ({
 
         <StyledFieldList>
           {displayedFields.map(renderFieldRow)}
-          {!areAllFieldsVisible && remainingFieldCount > 0 && (
-            // Keeping focus on the search input so arrow keys still move through results
-            <StyledShowMoreContainer
-              onMouseDown={(event) => event.preventDefault()}
-            >
-              <FieldWidgetShowMoreButton
-                remainingCount={remainingFieldCount}
-                onClick={() => setAreAllFieldsVisible(true)}
-              />
-            </StyledShowMoreContainer>
-          )}
+          {!areAllFieldsVisible &&
+            remainingFieldCount > 0 && (
+              // Keeping focus on the search input so arrow keys still move through results
+              <StyledShowMoreContainer
+                onMouseDown={(event) => event.preventDefault()}
+              >
+                <FieldWidgetShowMoreButton
+                  remainingCount={remainingFieldCount}
+                  onClick={() => setAreAllFieldsVisible(true)}
+                />
+              </StyledShowMoreContainer>
+            )}
         </StyledFieldList>
       </StyledCard>
     </SkeletonTheme>
