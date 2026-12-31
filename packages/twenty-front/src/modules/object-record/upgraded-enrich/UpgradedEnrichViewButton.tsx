@@ -16,6 +16,7 @@ import { IconWand } from 'twenty-ui/icon';
 const PAGE_SIZE = 200;
 const PAGE_CAP = 150;
 const FRESH_MS = 30 * 24 * 60 * 60 * 1000;
+const RETRY_MS = 24 * 60 * 60 * 1000;
 
 type CompanyNode = {
   id?: string;
@@ -31,17 +32,29 @@ type ViewConnection = {
 
 const needsEnrichmentFilter = () => {
   const staleBefore = new Date(Date.now() - FRESH_MS).toISOString();
+  const retryBefore = new Date(Date.now() - RETRY_MS).toISOString();
   return {
     or: [
       { enrichedAt: { is: 'NULL' } },
       { enrichedAt: { lt: staleBefore } },
       { enrichmentStatus: { eq: 'failed' } },
+      {
+        and: [
+          { enrichmentStatus: { eq: 'deferred' } },
+          { enrichedAt: { lt: retryBefore } },
+        ],
+      },
     ],
   };
 };
 
 const domainOf = (url?: string) => {
-  const domain = (url ?? '').replace(/^https?:\/\//i, '').replace(/\/.*$/, '').replace(/^www\./, '').trim().toLowerCase();
+  const domain = (url ?? '')
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/.*$/, '')
+    .replace(/^www\./, '')
+    .trim()
+    .toLowerCase();
   return domain.includes('.') ? domain : null;
 };
 
@@ -59,7 +72,9 @@ export const UpgradedEnrichViewButton = () => {
     return null;
   }
 
-  return <EnrichViewButton objectNameSingular={objectNameSingular} object={object} />;
+  return (
+    <EnrichViewButton objectNameSingular={objectNameSingular} object={object} />
+  );
 };
 
 const EnrichViewButton = ({
@@ -78,23 +93,31 @@ const EnrichViewButton = ({
     recordGqlFields: { id: true },
   });
   const countLabel =
-    typeof totalCount === 'number' ? ` (${totalCount.toLocaleString('en-US')})` : '';
+    typeof totalCount === 'number'
+      ? ` (${totalCount.toLocaleString('en-US')})`
+      : '';
   const { objectMetadataItem } = useObjectMetadataItem({ objectNameSingular });
   const apolloCoreClient = useApolloCoreClient();
   const { findManyRecordsQuery } = useFindManyRecordsQuery({
     objectNameSingular,
-    recordGqlFields: object === 'company'
-      ? { id: true, name: true, domainName: { primaryLinkUrl: true } }
-      : { id: true },
+    recordGqlFields:
+      object === 'company'
+        ? { id: true, name: true, domainName: { primaryLinkUrl: true } }
+        : { id: true },
   });
 
   const enrichView = async () => {
     if (!isDefined(objectMetadataItem) || busy) return;
     setBusy(true);
     try {
-      const filter = object === 'company'
-        ? { and: [params.filter, needsEnrichmentFilter()].filter((item) => isDefined(item) && Object.keys(item).length > 0) }
-        : params.filter;
+      const filter =
+        object === 'company'
+          ? {
+              and: [params.filter, needsEnrichmentFilter()].filter(
+                (item) => isDefined(item) && Object.keys(item).length > 0,
+              ),
+            }
+          : params.filter;
       let cursor: string | undefined;
       let total = 0;
       let hasMore = false;
@@ -111,18 +134,20 @@ const EnrichViewButton = ({
           },
           fetchPolicy: 'network-only',
         });
-        const connection = (data as Record<string, ViewConnection> | undefined)?.[
-          objectMetadataItem.namePlural
-        ];
+        const connection = (
+          data as Record<string, ViewConnection> | undefined
+        )?.[objectMetadataItem.namePlural];
         total = connection?.totalCount ?? total;
         const companies = (connection?.edges ?? []).flatMap((edge) => {
           const node = edge?.node;
           if (typeof node?.id !== 'string') return [];
-          return [{
-            id: node.id,
-            name: typeof node.name === 'string' ? node.name : undefined,
-            domain: domainOf(node.domainName?.primaryLinkUrl),
-          }];
+          return [
+            {
+              id: node.id,
+              name: typeof node.name === 'string' ? node.name : undefined,
+              domain: domainOf(node.domainName?.primaryLinkUrl),
+            },
+          ];
         });
         const endCursor = connection?.pageInfo?.endCursor;
         hasMore = Boolean(connection?.pageInfo?.hasNextPage && endCursor);

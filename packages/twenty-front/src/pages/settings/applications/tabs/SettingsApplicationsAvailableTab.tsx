@@ -53,7 +53,7 @@ const StyledHintLink = styled.button`
 export const SettingsApplicationsAvailableTab = () => {
   const { t } = useLingui();
   const [searchTerm, setSearchTerm] = useState('');
-  const [showVettedOnly, setShowVettedOnly] = useState(true);
+  const [showVettedOnly, setShowVettedOnly] = useState(false);
 
   const { data: marketplaceApps, isLoading } = useMarketplaceApps();
 
